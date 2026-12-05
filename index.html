@@ -184,8 +184,9 @@ input[type=range]{accent-color:var(--tint)}
 .pchips{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 4px;-webkit-overflow-scrolling:touch}
 .pchips button{flex:0 0 auto;font-size:14px;padding:7px 12px;border-radius:18px}
 .pchips button.on{background:var(--tint);color:#fff}
+.pchips button.soon{color:var(--muted);border:1px dashed var(--line);background:transparent}
 .pday{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 0}
-.pday .ttl{text-align:center;flex:1}.pday b{font-size:21px;display:block}.pday small{color:var(--muted);font-size:13px}
+.pday .ttl{text-align:center;flex:1;cursor:pointer}.pday b{font-size:21px;display:block}.pday small{color:var(--muted);font-size:13px}
 .pday button{width:40px;height:40px;border-radius:50%;padding:0;font-size:20px}
 .pbar{height:4px;background:var(--line);border-radius:2px;margin:14px 16px 4px}.pbar i{display:block;height:100%;background:var(--tint);border-radius:2px;width:0}
 .ppct{font-size:12px;color:var(--muted);padding:0 16px;font-variant-numeric:tabular-nums}
@@ -294,10 +295,12 @@ body.reading #reader{padding-bottom:64px}
 <section id="pgPlan" class="page">
   <header><div class="row" style="min-height:36px"><b style="font-size:20px;padding-left:4px">통독</b></div></header>
   <div class="pchips" id="pChips"></div>
+  <div id="pSoon" class="hidden" style="margin:8px 14px 0;padding:14px;border-radius:12px;background:var(--chip);text-align:center;font-size:14px;line-height:1.6"><b>이때이교회 창립 7주년 기념 통독</b><br>2027년 3월 1일 설립기념주일에 열려요.<br><span style="color:var(--muted)">성경 전체를 주일은 쉬며 250일 동안 함께 읽어요.</span></div>
   <div class="pday"><button id="pPrev" aria-label="이전">‹</button><div class="ttl"><b id="pTitle"></b><small id="pSub"></small></div><button id="pNext" aria-label="다음">›</button></div>
   <div class="pbar"><i id="pBar"></i></div><div class="ppct" id="pPct"></div>
   <ul class="plist" id="pList"></ul>
   <div class="pnote" id="pNote"></div>
+  <button id="pCatch" class="hidden" style="display:block;margin:0 auto 10px;background:transparent;color:var(--tint);font-size:14px">앞 일차를 읽은 것으로 표시하기</button>
   <div class="stat">
     <h3>나의 통독 현황</h3>
     <div class="nums"><div class="fire"><b id="stStreak">0일</b><span>연속 읽음</span></div><div><b id="stMonth">0일</b><span id="stMonthL">이번 달 읽은 날</span></div><div><b id="stBest">0일</b><span>최장 연속</span></div></div>
@@ -640,11 +643,12 @@ function parseRef(q){
 $('#refQ').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const r=parseRef(e.target.value);e.target.blur();if(!r){e.target.style.borderColor='#e33';setTimeout(()=>e.target.style.borderColor='',800);return}const ch=Math.min(Math.max(1,r.c),books[r.b].ch);closeSheets();openChapter(r.b,ch,r.v);e.target.value=''});
 
 /* ---------- 통독 ---------- */
-let plans=[],planId=LS.get('plan','mc'),pView=null;
+let plans=[],planId=LS.get('plan','g300'),pView=null;
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const KDOW=['주일','월','화','수','목','금','토'];
-const plan=()=>plans.find(p=>p.id===planId)||plans[0];
+const isLocked=p=>!!(p&&p.locked&&ymd(new Date())<p.opens);
+const plan=()=>{const p=plans.find(p=>p.id===planId);return p&&!isLocked(p)?p:plans[0]};
 /* 맥체인: 날짜 → 표의 몇째 날 (2월 29일은 28일 분량을 한 번 더) */
 function mcIdx(d){const m=d.getMonth(),day=Math.min(d.getDate(),m===1?28:31);return Math.round((Date.UTC(2027,m,day)-Date.UTC(2027,0,1))/864e5)}
 function pDone(id){return LS.get('pd:'+id,{})}
@@ -661,7 +665,8 @@ function setCheck(p,key,i,val){
 function renderPlan(){
   if(!plans.length||!books.length)return;
   const p=plan();
-  $('#pChips').innerHTML=plans.map(x=>`<button data-id="${x.id}" class="${x.id===p.id?'on':''}">${x.name}</button>`).join('');
+  $('#pChips').innerHTML=plans.map(x=>isLocked(x)?`<button data-id="${x.id}" class="soon">${x.name} · 커밍순</button>`:`<button data-id="${x.id}" class="${x.id===p.id?'on':''}">${x.name}</button>`).join('');
+  $('#pSoon').classList.add('hidden');
   if(pView==null||pView.id!==p.id)pView={id:p.id,v:p.kind==='date'?new Date():seqCurrent(p)};
   const v=pView.v,key=dayKey(p,v),items=dayItems(p,v),d=pDone(p.id)[key]||[];
   const nDone=items.filter((_,i)=>d[i]).length;
@@ -673,16 +678,19 @@ function renderPlan(){
     $('#pBar').style.width=Math.min(100,full/365*100)+'%';$('#pPct').textContent=`${yr}년 다 읽은 날 ${full}/365 · 오늘 ${nDone}/${items.length}`;
   }else{
     const cur=seqCurrent(p);
-    $('#pTitle').textContent=`${v}일차`;$('#pSub').textContent=v===cur?'이어서 읽을 곳':v<cur?'읽은 날':'앞으로 읽을 날';
+    $('#pTitle').textContent=`${v}일차`;$('#pSub').textContent=(v===cur?'이어서 읽을 곳':v<cur?'읽은 날':'앞으로 읽을 날')+' · 눌러서 일차 이동';
     let full=0;for(let i=1;i<=p.days.length;i++)if(dayFull(p,String(i),p.days[i-1].length))full++;
     $('#pBar').style.width=(full/p.days.length*100)+'%';$('#pPct').textContent=`${p.name} · ${full}/${p.days.length}일 · ${Math.round(full/p.days.length*100)}%`;
   }
   $('#pPrev').disabled=p.kind==='seq'&&v<=1;$('#pNext').disabled=p.kind==='seq'&&v>=p.days.length;
   $('#pList').innerHTML=items.map((s,i)=>`<li class="${d[i]?'done':''}"><button class="ref" data-i="${i}">${segLabel(s)}</button><button class="chk${d[i]?' on':''}" data-c="${i}" aria-label="읽음 표시">${d[i]?'✓':''}</button></li>`).join('');
   $('#pNote').textContent=nDone===items.length?'오늘 분량을 다 읽었어요':'본문을 누르면 그 장이 바로 열려요';
+  const cu=p.kind==='seq'&&v>seqCurrent(p);$('#pCatch').classList.toggle('hidden',!cu);if(cu)$('#pCatch').textContent=`${v-1}일차까지 읽은 것으로 표시하기`;
   renderStats();
 }
-$('#pChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;planId=b.dataset.id;LS.set('plan',planId);pView=null;renderPlan()});
+$('#pChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const x=plans.find(q=>q.id===b.dataset.id);if(isLocked(x)){$('#pSoon').classList.toggle('hidden');return}
+  planId=b.dataset.id;LS.set('plan',planId);pView=null;renderPlan()});
 $('#pPrev').onclick=()=>{const p=plan();if(p.kind==='date'){const d=new Date(pView.v);d.setDate(d.getDate()-1);pView.v=d}else pView.v=Math.max(1,pView.v-1);renderPlan()};
 $('#pNext').onclick=()=>{const p=plan();if(p.kind==='date'){const d=new Date(pView.v);d.setDate(d.getDate()+1);pView.v=d}else pView.v=Math.min(p.days.length,pView.v+1);renderPlan()};
 $('#pList').addEventListener('click',e=>{
@@ -690,6 +698,8 @@ $('#pList').addEventListener('click',e=>{
   if(c){const i=+c.dataset.c,d=pDone(p.id)[key]||[];setCheck(p,key,i,!d[i]);renderPlan();return}
   if(r)startReading(p,key,+r.dataset.i,0);
 });
+$('.pday .ttl').onclick=()=>{const p=plan();if(p.kind!=='seq')return;const n=parseInt(prompt(`몇 일차로 갈까요? (1~${p.days.length})`,pView.v),10);if(n>=1&&n<=p.days.length){pView.v=n;renderPlan()}};
+$('#pCatch').onclick=()=>{const p=plan(),v=pView.v;if(p.kind!=='seq')return;const all=pDone(p.id);for(let i=1;i<v;i++)all[String(i)]=p.days[i-1].map(()=>1);LS.set('pd:'+p.id,all);renderPlan()};
 /* 읽는 중 띠: 여러 장이면 한 장씩 넘기고, 끝나면 읽음 표시 후 다음 본문으로 */
 function segChapters(s){const o=[];for(let c=s[1];c<=s[2];c++)o.push(c);return o}
 function startReading(p,key,i,ci){
@@ -909,7 +919,7 @@ async function startApp(){
   buildToc();
   if(LS.get('approved'))startApp();   // 전에 승인된 기기: 캐시로 오프라인도 됨, 뒤에서 상태를 다시 확인
   try{hymnSplit=await getJSON('data/split3.json')}catch(_){}
-  try{plans=await getJSON('data/plans-v1.json')}catch(_){}
+  try{plans=await getJSON('data/plans-v2.json')}catch(_){}
   paintSync();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
