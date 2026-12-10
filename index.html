@@ -367,6 +367,7 @@ body.reading #reader{padding-bottom:64px}
   <button id="tabHymn" class="on"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>찬송가</button>
   <button id="tabBible"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M12 6v7M9.5 8.5h5"/></svg>성경</button>
   <button id="tabPlan"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8.5 12.5l2.5 2.5 4.5-5"/></svg>통독</button>
+  <button id="tabHome" aria-label="교회 홈페이지로 가기"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg>교회</button>
 </nav>
 
 <script>
@@ -402,6 +403,8 @@ function showTab(t){
   LS.set('tab',t);window.scrollTo(0,0);
 }
 $('#tabHymn').onclick=()=>showTab('hymn');$('#tabBible').onclick=()=>showTab('bible');$('#tabPlan').onclick=()=>showTab('plan');
+// 교회 탭: 이때이교회 홈페이지로 간다(홈페이지에서 들어온 성도가 돌아갈 길, 2026-12-10).
+$('#tabHome').onclick=()=>{location.href='https://www.momentecclesia.com/'};
 let reading=null;
 
 /* ---------- 한글 검색 유틸 (초성 검색 포함) ---------- */
