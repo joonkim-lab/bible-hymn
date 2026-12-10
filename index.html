@@ -742,7 +742,7 @@ function renderStats(){
    - 동기화: 통독 체크(pd:*), 읽은 날(readLog), 형광펜·줄(hl:*)만 users/{uid}에 올림. 이메일로 가입하면 익명 번호에 그대로 연결돼 승인이 유지됨. */
 const FB_CFG={apiKey:"AIzaSyBiqzeuZOnToyTnYiaPslHVdssxomH3VAY",authDomain:"joonkim-bible.firebaseapp.com",projectId:"joonkim-bible",storageBucket:"joonkim-bible.firebasestorage.app",messagingSenderId:"651094148499",appId:"1:651094148499:web:f7f2f156f0feb5e7359466"};
 const FB_V='10.12.2';
-const ADMIN_EMAILS=['joon.kim@educclesia.com']; // 관리자 표시용. 실제 권한은 firestore.rules / storage.rules 의 isAdmin() 이 정함
+const ADMIN_EMAILS=['joon.kim@educlesia.com','joon.kim@educclesia.com']; // 관리자 표시용. 실제 권한은 firestore.rules / storage.rules 의 isAdmin() 이 정함
 const isSyncKey=k=>k.startsWith('pd:')||k.startsWith('hl:')||k==='readLog';
 let fb=null,fbUser=null,fbPushT=null,fbState='off',member=null,unsubMember=null,unsubInbox=null,appStarted=false;
 const isAdminUser=()=>!!(fbUser&&fbUser.email&&ADMIN_EMAILS.includes(fbUser.email));
