@@ -379,7 +379,7 @@ const cacheKR={},cacheEN={};
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u);return r.json()}
 /* 잠긴 자료(성경 본문·찬송 악보·가사)는 Firebase Storage의 locked/ 아래에 있고, 승인된 기기만 읽을 수 있음.
    한 번 받은 파일은 기기 캐시에 남겨 인터넷 없이도 보임. */
-const LOCK='locked-v1';
+const LOCK='locked-v2';try{caches.delete('locked-v1')}catch(e){}
 const withTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout: '+what)),ms))]);
 async function getLocked(path){
   let c=null;try{c=await withTimeout(caches.open(LOCK),3000,'cache')}catch(e){}
