@@ -224,7 +224,8 @@ body.reading #reader{padding-bottom:64px}
     <div id="gate-inapp" class="hidden tip" style="margin:0 0 16px;border:1px solid var(--tint)"><b>카카오톡 안에서 열렸어요.</b> 여기서는 신청과 홈 화면 추가가 안 돼요.<br><b>아이폰</b>: 오른쪽 아래 <b>⋯</b> → <b>Safari로 열기</b><br><b>갤럭시</b>: 오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기</b><div class="row" style="margin-top:8px;gap:6px"><button class="lite" id="gateCopy" style="margin:0">주소 복사</button></div></div>
     <div id="gate-loading"><p class="note">확인 중이에요…</p></div>
     <div id="gate-apply" class="hidden">
-      <div class="tip" style="margin:0 0 20px;text-align:center"><b>이때이교회 성도이신가요?</b><br>신청하지 않고 바로 들어올 수 있어요.<button class="go" id="gateKakao" style="margin-top:12px">카카오로 들어가기</button></div>
+      <div class="tip" style="margin:0 0 20px;text-align:center"><b>이때이교회 성도이신가요?</b><br>신청하지 않고 바로 들어올 수 있어요.<div id="gPinForm" class="hidden" style="text-align:left"><div class="sec">이름</div><input id="gPinName" style="background:var(--bg)" placeholder="예) 김은혜" autocomplete="name" maxlength="30"><div class="sec">전화번호</div><input id="gPinPhone" style="background:var(--bg)" placeholder="예) 010-1234-5678" inputmode="tel" autocomplete="tel" maxlength="20"><div class="sec">비밀 숫자 4자리 <span style="font-weight:400">(홈페이지에 등록할 때 정한 숫자)</span></div><input id="gPinNum" style="background:var(--bg)" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4"><button class="go" id="gPinGo" style="margin-top:14px">들어가기</button><div class="msg" id="gPinMsg"></div></div><button class="go" id="gateKakao" style="margin-top:12px">카카오로 들어가기</button><button class="lite" id="gPinOpen" style="background:var(--bg)">비밀 숫자로 들어가기</button></div>
+      <p class="note" style="margin:0;font-size:13px">초대 코드를 받으신 분은 아래에 신청해 주세요.</p>
       <div class="sec">이름</div><input id="gName" placeholder="예) 김은혜" autocomplete="name" maxlength="30">
       <div class="sec">교회 (또는 어떻게 아는 사이인지)</div><input id="gChurch" placeholder="예) 이때이교회" maxlength="40">
       <div class="sec">초대 코드 <span style="font-weight:400">(교회나 강의에서 알려 드린 코드)</span></div><input id="gCode" placeholder="예) 다윗과골리앗" autocomplete="off" maxlength="20">
@@ -803,7 +804,31 @@ function onMember(snap){
   else{LS.set('approved',0);gateShow('apply')}
   paintSync();
 }
-$('#gateKakao').onclick=()=>{location.href='https://www.momentecclesia.com/login.html?next=/bible/'}; // 홈페이지 카카오 로그인을 거쳐 /bible/ 로 돌아온다(등록성도는 members 가 자동으로 승인돼 있다)
+$('#gateKakao').onclick=()=>{location.href='https://www.momentecclesia.com/login.html?next=/bible/&auto=kakao'}; // 홈페이지 카카오 로그인을 거쳐 /bible/ 로 돌아온다(등록성도는 members 가 자동으로 승인돼 있다)
+/* 홈 화면 아이콘으로 열면(특히 아이폰) 카카오에 다녀온 로그인이 이 앱으로 넘어오지 않는다. 그래서 앱 안에서 끝나는 길을 둔다:
+   이름·전화번호·비밀 숫자를 church_bible_link/{uid} 에 적으면 서버 함수 onChurchBibleLink 가 홈페이지 등록성도인지 확인하고 members/{uid} 를 승인으로 만든다(홈페이지 기록은 옮기지 않는다). */
+const gStandalone=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}};
+function gPinShow(){$('#gPinForm').classList.remove('hidden');$('#gPinOpen').classList.add('hidden')}
+if(gStandalone()){gPinShow();$('#gateKakao').classList.add('hidden')}
+$('#gPinOpen').onclick=gPinShow;
+$('#gPinGo').onclick=async()=>{
+  const name=$('#gPinName').value.trim(),phone=$('#gPinPhone').value.trim(),pin=$('#gPinNum').value.trim(),m=$('#gPinMsg');
+  if(!name){m.textContent='이름을 적어 주세요';return}
+  if(phone.replace(/\D/g,'').length<8){m.textContent='전화번호를 적어 주세요';return}
+  if(!/^\d{4}$/.test(pin)){m.textContent='비밀 숫자 4자리를 적어 주세요';return}
+  $('#gPinGo').disabled=true;m.textContent='확인하는 중…';
+  for(let i=0;i<80&&!(fb&&fbUser);i++)await new Promise(r=>setTimeout(r,100));
+  const fail=t=>{m.textContent=t;$('#gPinGo').disabled=false};
+  if(!fb||!fbUser)return fail('인터넷 연결을 확인하고 다시 눌러 주세요');
+  const TXT={nomatch:'이름·전화번호·비밀 숫자가 맞지 않아요',locked:'여러 번 틀려서 잠겼어요. 목사님께 알려 주세요',nopin:'비밀 숫자가 아직 없어요. 목사님께 알려 주세요',nobible:'홈페이지에서 등록성도로 승인된 뒤에 들어올 수 있어요',full:'지금은 자리가 다 찼어요. 목사님께 알려 주세요',blocked:'이 기기는 지금 사용할 수 없어요. 목사님께 알려 주세요'};
+  try{
+    const ref=fb.doc(fb.db,'church_bible_link',fbUser.uid);
+    await fb.setDoc(ref,{name,phone,pin,at:fb.serverTimestamp()});
+    const res=await new Promise(done=>{const t=setTimeout(()=>{un();done('timeout')},25000);const un=fb.onSnapshot(ref,sn=>{const r=sn.exists()?sn.data().result:null;if(r){clearTimeout(t);un();done(r)}},()=>{clearTimeout(t);done('timeout')})});
+    if(res==='ok'){m.textContent='확인됐어요. 여는 중…';return} // members/{uid} 가 승인으로 바뀌면 onMember 가 앱을 연다
+    fail(TXT[res]||'확인하지 못했어요. 잠시 뒤 다시 눌러 주세요');
+  }catch(e){fail('확인하지 못했어요. 잠시 뒤 다시 눌러 주세요')}
+};
 $('#gateHello').onclick=()=>{LS.set('churchHello',1);gateShow('ok')};
 $('#gateApply').onclick=async()=>{
   const name=$('#gName').value.trim(),church=$('#gChurch').value.trim(),code=$('#gCode').value.replace(/\s+/g,'');
