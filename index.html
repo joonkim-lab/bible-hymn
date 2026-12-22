@@ -602,14 +602,17 @@ function renderChapter(){
   const fmtH=t=>esc(t).replace(/\(([^()]*\d[^()]*)\)/g,' <span class="ref">($1)</span>');
   const H=(t,cls='')=>showHead&&t?`<div class="h ${cls}">${fmtH(t)}</div>`:'';
   if(sub&&sBy[0]&&!M.some(v=>v.v===0)){const v=sBy[0];html+=H(v.h,'en')+`<div class="v v0" data-v="0"><span class="n">0</span><span class="t"><span class="sub serif sup">${esc(v.t)}</span></span></div>`}
-  for(const v of M){
-    const s=sBy[v.v];
+  for(let mi=0;mi<M.length;mi++){
+    const v=M[mi];const nx=M[mi+1];
+    const end=(v.v>0&&nx&&nx.v>v.v+1)?nx.v-1:v.v;
+    let s=sBy[v.v];
+    if(end>v.v&&S.length){const parts=[];for(let k=v.v;k<=end;k++)if(sBy[k])parts.push(sBy[k].t);if(parts.length)s=Object.assign({},s||{},{t:parts.join(' ')})}
     html+=H(v.h,main==='en'?'':'');
     if(s&&s.h&&!(sBy[0]&&sBy[0].h===s.h&&v.v!==0))html+=H(s.h,'en');
     let t=esc(v.t);
     if(v.hm)t=t.replace(' ¶ ',showHead?`</span><span class="h hm">${fmtH(v.hm)}</span><span>`:' ');else t=t.replace(' ¶ ',' ');
     const isSup=v.v===0;
-    html+=`<div class="v${cls(v.v)}${isSup?' v0':''}" data-v="${v.v}"><span class="n">${v.vl||v.v}</span><span class="t"><span class="${isSup?'sup':''}">${t}</span>${s?`<span class="sub${sub==='en'?' serif':''}">${esc(s.t)}</span>`:''}</span></div>`;
+    html+=`<div class="v${cls(v.v)}${isSup?' v0':''}" data-v="${v.v}"><span class="n">${v.vl||(end>v.v?v.v+'-'+end:v.v)}</span><span class="t"><span class="${isSup?'sup':''}">${t}</span>${s?`<span class="sub${sub==='en'?' serif':''}">${esc(s.t)}</span>`:''}</span></div>`;
   }
   $('#verses').innerHTML=html;
 }
