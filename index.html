@@ -224,6 +224,7 @@ body.reading #reader{padding-bottom:64px}
     <div id="gate-inapp" class="hidden tip" style="margin:0 0 16px;border:1px solid var(--tint)"><b>카카오톡 안에서 열렸어요.</b> 여기서는 신청과 홈 화면 추가가 안 돼요.<br><b>아이폰</b>: 오른쪽 아래 <b>⋯</b> → <b>Safari로 열기</b><br><b>갤럭시</b>: 오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기</b><div class="row" style="margin-top:8px;gap:6px"><button class="lite" id="gateCopy" style="margin:0">주소 복사</button></div></div>
     <div id="gate-loading"><p class="note">확인 중이에요…</p></div>
     <div id="gate-apply" class="hidden">
+      <div class="tip" style="margin:0 0 20px;text-align:center"><b>이때이교회 성도이신가요?</b><br>신청하지 않고 바로 들어올 수 있어요.<button class="go" id="gateKakao" style="margin-top:12px">카카오로 들어가기</button></div>
       <div class="sec">이름</div><input id="gName" placeholder="예) 김은혜" autocomplete="name" maxlength="30">
       <div class="sec">교회 (또는 어떻게 아는 사이인지)</div><input id="gChurch" placeholder="예) 이때이교회" maxlength="40">
       <div class="sec">초대 코드 <span style="font-weight:400">(교회나 강의에서 알려 드린 코드)</span></div><input id="gCode" placeholder="예) 다윗과골리앗" autocomplete="off" maxlength="20">
@@ -251,6 +252,7 @@ body.reading #reader{padding-bottom:64px}
       <button class="lite" id="gateRecheck">승인됐는지 다시 확인</button>
       <div class="msg" id="gateMsg2"></div>
     </div>
+    <div id="gate-hello" class="hidden"><p style="text-align:center;font-size:18px;font-weight:600;margin:8px 0 0">이때이교회 성도시군요.</p><button class="go" id="gateHello">들어가기</button></div>
     <div id="gate-blocked" class="hidden"><p class="note">이 기기는 지금 사용할 수 없어요.<br>준킴쌤에게 연락해 주세요.</p></div>
     <div id="gate-off" class="hidden"><p class="note">처음 한 번은 인터넷에 연결된 상태에서 열어 주세요.</p><button class="lite" id="gateRetry">다시 시도</button></div>
   </div>
@@ -789,18 +791,20 @@ function paintSync(st){
 function gateShow(st){
   const g=$('#gate');if(st==='ok'){g.classList.add('hidden');return}
   g.classList.remove('hidden');
-  for(const s of ['loading','apply','pending','blocked','off'])$('#gate-'+s).classList.toggle('hidden',s!==st);
+  for(const s of ['loading','apply','pending','hello','blocked','off'])$('#gate-'+s).classList.toggle('hidden',s!==st);
   if(st==='pending'&&member){$('#gPendName').textContent=member.name||'';$('#gateMsg2').textContent=member.codeError?'초대 코드가 맞지 않아요('+member.codeError+'). 코드를 다시 확인해 알려 주세요':''}
 }
 function onMember(snap){
   member=snap&&snap.exists()?snap.data():null;
   const st=isAdminUser()?'approved':(member?member.status:null);
-  if(st==='approved'){LS.set('approved',1);startApp();gateShow('ok')}
+  if(st==='approved'){LS.set('approved',1);startApp();gateShow(member&&member.via==='church'&&!LS.get('churchHello')?'hello':'ok')} // 홈페이지 등록성도로 열린 사람에게 처음 한 번만 인사한다
   else if(st==='pending'){LS.set('approved',0);gateShow('pending')}
   else if(st==='blocked'){LS.set('approved',0);gateShow('blocked')}
   else{LS.set('approved',0);gateShow('apply')}
   paintSync();
 }
+$('#gateKakao').onclick=()=>{location.href='https://www.momentecclesia.com/login.html?next=/bible/'}; // 홈페이지 카카오 로그인을 거쳐 /bible/ 로 돌아온다(등록성도는 members 가 자동으로 승인돼 있다)
+$('#gateHello').onclick=()=>{LS.set('churchHello',1);gateShow('ok')};
 $('#gateApply').onclick=async()=>{
   const name=$('#gName').value.trim(),church=$('#gChurch').value.trim(),code=$('#gCode').value.replace(/\s+/g,'');
   if(!name){$('#gateMsg').textContent='이름을 적어 주세요';return}
