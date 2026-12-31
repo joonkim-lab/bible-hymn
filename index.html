@@ -676,7 +676,7 @@ function renderPlan(){
   const p=plan();
   $('#pChips').innerHTML=plans.map(x=>isLocked(x)?`<button data-id="${x.id}" class="soon">${x.name} · 커밍순</button>`:`<button data-id="${x.id}" class="${x.id===p.id?'on':''}">${x.name}</button>`).join('');
   $('#pSoon').classList.add('hidden');
-  if(pView==null||pView.id!==p.id)pView={id:p.id,v:p.kind==='date'?new Date():seqCurrent(p)};
+  const td=ymd(new Date());if(pView==null||pView.id!==p.id||pView.td!==td)pView={id:p.id,td,v:p.kind==='date'?new Date():seqCurrent(p)}; // 날짜가 바뀌면 오늘로
   const v=pView.v,key=dayKey(p,v),items=dayItems(p,v),d=pDone(p.id)[key]||[];
   const nDone=items.filter((_,i)=>d[i]).length;
   if(p.kind==='date'){
@@ -873,7 +873,7 @@ async function fbInit(){
 }
 (function(){const set=LS.set;LS.set=function(k,v){set.call(LS,k,v);if(isSyncKey(k))markDirty(k)}})();
 window.addEventListener('online',schedulePush);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')schedulePush()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){schedulePush();try{if($('#pgPlan').classList.contains('on'))renderPlan()}catch(e){}}});
 $('#syncGo').onclick=async()=>{
   if(!fb){paintSync();return}
   const e=$('#syncEmail').value.trim(),p=$('#syncPw').value;if(!e||!p){$('#syncMsg').textContent='이메일과 비밀번호를 넣어 주세요';return}
