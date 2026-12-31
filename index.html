@@ -990,6 +990,7 @@ async function startApp(){
   if(LS.get('approved'))startApp();   // 전에 승인된 기기: 캐시로 오프라인도 됨, 뒤에서 상태를 다시 확인
   try{hymnSplit=await getJSON('data/split3.json')}catch(_){}
   try{plans=await getJSON('data/plans-v2.json')}catch(_){}
+  try{if($('#pgPlan').classList.contains('on'))renderPlan()}catch(_){}  // 통독표가 늦게 도착해도 통독 탭이 비어 있지 않게
   paintSync();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
