@@ -206,7 +206,7 @@ input[type=range]{accent-color:var(--tint)}
 .cal,.calh{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .calh{font-size:10px;color:var(--muted);text-align:center;margin-top:12px}
 .cal{margin-top:4px}.cal i{height:20px;border-radius:4px;background:var(--line)}
-.cal i.r{background:var(--ok)}.cal i.s{background:transparent;border:1px dashed var(--line)}.cal i.f{visibility:hidden}.cal i.t{outline:2px solid var(--tint);outline-offset:1px}
+.cal i.r{background:var(--ok)}.cal i.a{background:var(--ok);opacity:.4}.cal i.s{background:transparent;border:1px dashed var(--line)}.cal i.f{visibility:hidden}.cal i.t{outline:2px solid var(--tint);outline-offset:1px}
 .leg{font-size:11px;color:var(--muted);margin-top:8px}
 .strip{position:fixed;left:10px;right:10px;bottom:calc(64px + var(--bot));z-index:7;background:var(--fg);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:8px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .strip .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -303,13 +303,14 @@ body.reading #reader{padding-bottom:64px}
   <div class="pbar"><i id="pBar"></i></div><div class="ppct" id="pPct"></div>
   <ul class="plist" id="pList"></ul>
   <div class="pnote" id="pNote"></div>
+  <button id="pMiss" class="hidden" style="display:block;margin:0 auto 10px;background:transparent;color:var(--tint);font-size:14px"></button>
   <button id="pCatch" class="hidden" style="display:block;margin:0 auto 10px;background:transparent;color:var(--tint);font-size:14px">앞 일차를 읽은 것으로 표시하기</button>
   <div class="stat">
     <h3>나의 통독 현황</h3>
     <div class="nums"><div class="fire"><b id="stStreak">0일</b><span>연속 읽음</span></div><div><b id="stMonth">0일</b><span id="stMonthL">이번 달 읽은 날</span></div><div><b id="stBest">0일</b><span>최장 연속</span></div></div>
     <div class="calh"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>주일</span></div>
     <div class="cal" id="stCal"></div>
-    <div class="leg">초록 = 읽은 날 · 점선 = 주일 (쉬어도 연속이 끊기지 않아요)</div>
+    <div class="leg" id="stLeg">초록 = 읽은 날 · 점선 = 주일 (쉬어도 연속이 끊기지 않아요)</div>
   </div>
 </section>
 
@@ -666,10 +667,40 @@ function dayItems(p,v){return p.kind==='date'?p.days[mcIdx(v)]:p.days[v-1]}
 function dayFull(p,key,n){const d=pDone(p.id)[key];return !!d&&d.filter(Boolean).length>=n}
 function seqCurrent(p){for(let i=1;i<=p.days.length;i++){if(!dayFull(p,String(i),p.days[i-1].length))return i}return p.days.length}
 function segLabel(s){const b=books[s[0]].kr;if(s.length===5)return s[1]===s[2]?`${b} ${s[1]}:${s[3]}-${s[4]}`:`${b} ${s[1]}:${s[3]}-${s[2]}:${s[4]}`;return s[1]===s[2]?`${b} ${s[1]}`:`${b} ${s[1]}-${s[2]}`}
+/* 맥체인 밀린 날: 올해 처음 체크한 날부터 어제까지, 다 못 읽은 날짜들(오래된 순) */
+function mcMissed(p){
+  if(!p||p.kind!=='date')return [];
+  const all=pDone(p.id),now=new Date(),today=ymd(now),yr=now.getFullYear()+'-';
+  const keys=Object.keys(all).filter(k=>k.startsWith(yr)&&(all[k]||[]).some(Boolean)).sort();
+  if(!keys.length)return [];
+  const out=[],d=new Date(keys[0]+'T12:00');
+  for(let k=0;k<366;k++){const t=ymd(d);if(t>=today)break;if(!dayFull(p,t,dayItems(p,d).length))out.push(t);d.setDate(d.getDate()+1)}
+  return out;
+}
+/* 미리 읽은 날(aheadLog): 진도보다 앞서 읽어 둔 만큼, 앞으로 올 날을 '읽은 날'처럼 연속에 쳐 줌.
+   - 맥체인: 내일 이후 날짜 분량을 미리 다 읽으면 그 날짜가 적립됨
+   - 일차제: 시작한 날(_s)부터 하루 1일차(주일 쉼 계획은 주일 제외)를 기준으로, 앞선 일차 수만큼 다음 날들이 적립됨. _b는 시작 전에 이미 읽은 것으로 표시해 둔 일차 수 */
+const restDay=(p,d)=>p.rest==='sun'&&d.getDay()===0;
+function fullCount(p){let n=0;for(let i=1;i<=p.days.length;i++)if(dayFull(p,String(i),p.days[i-1].length))n++;return n}
+function creditAhead(p,key){
+  const today=ymd(new Date()),ah=LS.get('aheadLog',[]),len=ah.length,add=t=>{if(!ah.includes(t))ah.push(t)};
+  if(p.kind==='date'){if(key>today)add(key)}
+  else{
+    const all=pDone(p.id);if(!all._s)return;
+    let exp=0;const d=new Date(all._s+'T12:00');for(let k=0;k<4000&&ymd(d)<=today;k++){if(!restDay(p,d))exp++;d.setDate(d.getDate()+1)}
+    let n=fullCount(p)-(all._b||0)-exp;const f=new Date(today+'T12:00');
+    for(let k=0;k<800&&n>0;k++){f.setDate(f.getDate()+1);if(restDay(p,f))continue;add(ymd(f));n--}
+  }
+  if(ah.length!==len){ah.sort();LS.set('aheadLog',ah)}
+}
 function setCheck(p,key,i,val){
   const all=pDone(p.id);const n=dayItems(p,p.kind==='date'?new Date(key+'T12:00'):+key).length;
+  if(p.kind==='seq'&&val&&!all._s){all._b=fullCount(p);all._s=ymd(new Date())}
   const a=all[key]||Array(n).fill(0);a[i]=val?1:0;all[key]=a;LS.set('pd:'+p.id,all);
-  if(val){const log=LS.get('readLog',[]);const t=ymd(new Date());if(!log.includes(t)){log.push(t);LS.set('readLog',log)}}
+  const t=ymd(new Date());
+  if(val){const log=LS.get('readLog',[]);if(!log.includes(t)){log.push(t);LS.set('readLog',log)}
+    if(a.filter(Boolean).length>=n)creditAhead(p,key)}
+  else if(p.kind==='date'&&key>t){const ah=LS.get('aheadLog',[]);if(ah.includes(key))LS.set('aheadLog',ah.filter(x=>x!==key))}
 }
 function renderPlan(){
   if(!plans.length||!books.length)return;
@@ -682,7 +713,7 @@ function renderPlan(){
   if(p.kind==='date'){
     const today=ymd(v)===ymd(new Date());
     $('#pTitle').textContent=`${v.getMonth()+1}월 ${v.getDate()}일`+(today?'':` (${KDOW[v.getDay()]})`);
-    $('#pSub').textContent=(today?'오늘 · ':'')+`맥체인 ${mcIdx(v)+1}일째`;
+    $('#pSub').textContent=(today?'오늘 · ':key<ymd(new Date())&&nDone<items.length?'밀린 날 · ':'')+`맥체인 ${mcIdx(v)+1}일째`;
     const yr=v.getFullYear(),all=pDone(p.id);let full=0;for(const k in all)if(k.startsWith(yr+'-')&&all[k].filter(Boolean).length>=4)full++;
     $('#pBar').style.width=Math.min(100,full/365*100)+'%';$('#pPct').textContent=`${yr}년 다 읽은 날 ${full}/365 · 오늘 ${nDone}/${items.length}`;
   }else{
@@ -695,8 +726,10 @@ function renderPlan(){
   $('#pList').innerHTML=items.map((s,i)=>`<li class="${d[i]?'done':''}"><button class="ref" data-i="${i}">${segLabel(s)}</button><button class="chk${d[i]?' on':''}" data-c="${i}" aria-label="읽음 표시">${d[i]?'✓':''}</button></li>`).join('');
   $('#pNote').textContent=nDone===items.length?'오늘 분량을 다 읽었어요':'본문을 누르면 그 장이 바로 열려요';
   const cu=p.kind==='seq'&&v>seqCurrent(p);$('#pCatch').classList.toggle('hidden',!cu);if(cu)$('#pCatch').textContent=`${v-1}일차까지 읽은 것으로 표시하기`;
+  const ms=mcMissed(p),showMs=ms.length>0&&ms[0]!==key;$('#pMiss').classList.toggle('hidden',!showMs);if(showMs)$('#pMiss').textContent=`밀린 날 ${ms.length}일 · 가장 오래된 날부터 읽기 ›`;
   renderStats();
 }
+$('#pMiss').onclick=()=>{const p=plan(),ms=mcMissed(p);if(!ms.length)return;pView.v=new Date(ms[0]+'T12:00');renderPlan()};
 $('#pChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   const x=plans.find(q=>q.id===b.dataset.id);if(isLocked(x)){$('#pSoon').classList.toggle('hidden');return}
   planId=b.dataset.id;LS.set('plan',planId);pView=null;renderPlan()});
@@ -708,7 +741,7 @@ $('#pList').addEventListener('click',e=>{
   if(r)startReading(p,key,+r.dataset.i,0);
 });
 $('.pday .ttl').onclick=()=>{const p=plan();if(p.kind!=='seq')return;const n=parseInt(prompt(`몇 일차로 갈까요? (1~${p.days.length})`,pView.v),10);if(n>=1&&n<=p.days.length){pView.v=n;renderPlan()}};
-$('#pCatch').onclick=()=>{const p=plan(),v=pView.v;if(p.kind!=='seq')return;const all=pDone(p.id);for(let i=1;i<v;i++)all[String(i)]=p.days[i-1].map(()=>1);LS.set('pd:'+p.id,all);renderPlan()};
+$('#pCatch').onclick=()=>{const p=plan(),v=pView.v;if(p.kind!=='seq')return;const all=pDone(p.id),fb=fullCount(p);for(let i=1;i<v;i++)all[String(i)]=p.days[i-1].map(()=>1);LS.set('pd:'+p.id,all);if(all._s){all._b=(all._b||0)+fullCount(p)-fb;LS.set('pd:'+p.id,all)}renderPlan()};
 /* 읽는 중 띠: 여러 장이면 한 장씩 넘기고, 끝나면 읽음 표시 후 다음 본문으로 */
 function segChapters(s){const o=[];for(let c=s[1];c<=s[2];c++)o.push(c);return o}
 function startReading(p,key,i,ci){
@@ -728,21 +761,23 @@ $('#stripGo').onclick=()=>{
   if(reading.ci<chs.length-1){startReading(p,reading.key,reading.i,reading.ci+1);return}
   setCheck(p,reading.key,reading.i,true);
   if(reading.i<items.length-1){startReading(p,reading.key,reading.i+1,0);return}
+  const ms=p.kind==='date'&&reading.key<ymd(new Date())&&p.id===plan().id?mcMissed(p):[];
   reading=null;pView=null;showTab('plan');
+  if(ms.length&&pView){pView.v=new Date(ms[0]+'T12:00');renderPlan()}
 };
 $('#stripX').onclick=()=>{reading=null;$('#strip').classList.add('hidden');document.body.classList.remove('reading')};
-/* 현황: 주일은 건너뛰어도 연속이 이어짐 */
-function streakAt(set,d){let n=0;d=new Date(d);for(let k=0;k<4000;k++){const t=ymd(d);if(set.has(t))n++;else if(d.getDay()!==0)break;d.setDate(d.getDate()-1)}return n}
+/* 현황: 주일 쉬는 계획(rest:'sun')에서만 주일을 건너뛰어도 연속이 이어짐. 맥체인은 주일에도 읽음 */
+function streakAt(set,d,rest){let n=0;d=new Date(d);for(let k=0;k<4000;k++){const t=ymd(d);if(set.has(t))n++;else if(!(rest&&d.getDay()===0))break;d.setDate(d.getDate()-1)}return n}
 function renderStats(){
-  const log=LS.get('readLog',[]),set=new Set(log),now=new Date();
-  let st=streakAt(set,now);if(!set.has(ymd(now))){const y=new Date(now);y.setDate(y.getDate()-1);st=streakAt(set,y)}
-  let best=0;for(const t of log){const n=streakAt(set,new Date(t+'T12:00'));if(n>best)best=n}
+  const log=LS.get('readLog',[]),read=new Set(log),set=new Set([...log,...LS.get('aheadLog',[])]),now=new Date(),rest=(plan()||{}).rest==='sun';
+  let st=streakAt(set,now,rest);if(!set.has(ymd(now))){const y=new Date(now);y.setDate(y.getDate()-1);st=streakAt(set,y,rest)}
+  let best=0;const td=ymd(now);for(const t of set){if(t>td)continue;const n=streakAt(set,new Date(t+'T12:00'),rest);if(n>best)best=n}
   const mp=ymd(now).slice(0,7);const month=log.filter(t=>t.startsWith(mp)).length;
   $('#stStreak').textContent=st+'일';$('#stBest').textContent=Math.max(best,st)+'일';$('#stMonth').textContent=month+'일';$('#stMonthL').textContent=`${now.getMonth()+1}월에 읽은 날`;
   const first=new Date(now.getFullYear(),now.getMonth(),1),lead=(first.getDay()+6)%7,dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   let h='';for(let i=0;i<lead;i++)h+='<i class="f"></i>';
-  for(let dd=1;dd<=dim;dd++){const d=new Date(now.getFullYear(),now.getMonth(),dd),t=ymd(d);h+=`<i class="${set.has(t)?'r':d.getDay()===0?'s':''}${dd===now.getDate()?' t':''}"></i>`}
-  $('#stCal').innerHTML=h;
+  for(let dd=1;dd<=dim;dd++){const d=new Date(now.getFullYear(),now.getMonth(),dd),t=ymd(d);h+=`<i class="${read.has(t)?'r':set.has(t)?'a':rest&&d.getDay()===0?'s':''}${dd===now.getDate()?' t':''}"></i>`}
+  $('#stCal').innerHTML=h;$('#stLeg').textContent='초록 = 읽은 날 · 옅은 초록 = 미리 읽어 둔 날 · '+(rest?'점선 = 주일 (쉬어도 연속이 끊기지 않아요)':'이 통독은 주일에도 읽어요');
 }
 
 /* ---------- 입장(승인제) · 기기 동기화 · 문의함 (Firebase) ----------
@@ -752,7 +787,7 @@ function renderStats(){
 const FB_CFG={apiKey:"AIzaSyBiqzeuZOnToyTnYiaPslHVdssxomH3VAY",authDomain:"joonkim-bible.firebaseapp.com",projectId:"joonkim-bible",storageBucket:"joonkim-bible.firebasestorage.app",messagingSenderId:"651094148499",appId:"1:651094148499:web:f7f2f156f0feb5e7359466"};
 const FB_V='10.12.2';
 const ADMIN_EMAILS=['joon.kim@educlesia.com','joon.kim@educclesia.com']; // 관리자 표시용. 실제 권한은 firestore.rules / storage.rules 의 isAdmin() 이 정함
-const isSyncKey=k=>k.startsWith('pd:')||k.startsWith('hl:')||k==='readLog';
+const isSyncKey=k=>k.startsWith('pd:')||k.startsWith('hl:')||k==='readLog'||k==='aheadLog';
 let fb=null,fbUser=null,fbPushT=null,fbState='off',member=null,unsubMember=null,unsubInbox=null,appStarted=false;
 const isAdminUser=()=>!!(fbUser&&fbUser.email&&ADMIN_EMAILS.includes(fbUser.email));
 function dirtyGet(){try{return JSON.parse(localStorage.getItem('syncDirty')||'{}')}catch(e){return {}}}
@@ -770,7 +805,7 @@ function applyRemote(s){
   if(!s)return;const d=dirtyGet();let changed=false;
   for(const [k,v] of Object.entries(s)){
     if(!isSyncKey(k)||d[k])continue;
-    if(k==='readLog'){let a=[],b=[];try{a=JSON.parse(localStorage.getItem(k)||'[]');b=JSON.parse(v||'[]')}catch(e){}
+    if(k==='readLog'||k==='aheadLog'){let a=[],b=[];try{a=JSON.parse(localStorage.getItem(k)||'[]');b=JSON.parse(v||'[]')}catch(e){}
       const u=[...new Set([...a,...b])].sort();const js=JSON.stringify(u);
       if(js!==localStorage.getItem(k)){localStorage.setItem(k,js);changed=true}if(u.length!==b.length)markDirty(k);continue}
     if(v===null){if(localStorage.getItem(k)!=null){localStorage.removeItem(k);changed=true}}
