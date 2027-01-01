@@ -353,7 +353,7 @@ body.reading #reader{padding-bottom:64px}
     <div class="row" style="padding:4px 16px 20px;justify-content:space-between"><span class="small">소제목 표시</span><label class="sw"><input type="checkbox" id="optHead" checked><span></span></label></div>
     <div class="sec">듣기 속도</div>
     <div class="seg" id="rateSeg" style="margin:0 16px 8px"><button data-r="0.8">느리게</button><button data-r="0.95">보통</button><button data-r="1.15">빠르게</button></div>
-    <div class="small" style="padding:0 16px 12px">듣기는 이 휴대폰에 들어 있는 목소리로 읽어 줘요. 화면이 꺼지면 멈출 수 있어요.</div>
+    <div class="small" style="padding:0 16px 12px">듣기는 이 휴대폰에 들어 있는 목소리로 읽어 줘요. 화면이 꺼지면 멈출 수 있어요. 소리가 안 나면 휴대폰 무음 모드를 끄고 소리를 키워 주세요.</div>
     <div class="sec">인터넷 없이 쓰기</div>
     <div style="padding:0 16px 20px"><button class="tint wide" id="dlAll">전체 내려받기 (성경·찬송가 약 45MB)</button><div class="small" id="dlMsg" style="padding-top:6px;text-align:center"></div></div>
     <div class="sec">기기 동기화 (선택)</div>
@@ -779,7 +779,7 @@ $('#stripX').onclick=()=>{reading=null;$('#strip').classList.add('hidden');docum
 /* ---------- 듣기: 휴대폰에 들어 있는 목소리로 읽어 주기 (2027-01-02) ----------
    음원 파일은 없음. 화면의 본문을 기기가 읽음. 개역개정에는 쉼표·마침표가 없어서
    읽을 때만 쉬는 자리를 넣어 줌(화면 본문은 그대로). 절마다 따로 읽고 사이에 잠깐 쉼. */
-function ttsFix(t){return t.replace(/(니라|더라|리라|도다|로다|소서|나이다|니이다)\s(?!하|이르|말하|일컫|부르)/g,'$1. ').replace(/(하고|하며|으며|이며|있고|었고|았고|시고|되고|시니|되니|하니|시되|하되|르되|하사|시매|하매|으매|지라|거늘|이요|으나)\s/g,'$1, ')}
+function ttsFix(t){return t.replace(/(니라|더라|리라|도다|로다|소서|나이다|니이다)\s(?!하[시니였더매고며는신여거되리셨지]|한\s|할\s|함|이르|말하|일컫|부르)/g,'$1. ').replace(/(하고|하며|으며|이며|있고|었고|았고|시고|되고|시니|되니|하니|시되|하되|르되|하사|시매|하매|으매|지라|거늘|이요|으나)\s/g,'$1, ')}
 function ttsVoice(lang){let vs=[];try{vs=(synth.getVoices()||[]).filter(v=>(v.lang||'').replace('_','-').toLowerCase().startsWith(lang))}catch(e){}return vs.find(v=>/premium|enhanced|프리미엄|향상/i.test(v.name))||vs.find(v=>v.localService)||vs[0]||null}
 function ttsPaint(){const b=$('#btnTts');b.textContent=tts.on?'■ 멈춤':'▶ 듣기';b.classList.toggle('on',tts.on)}
 function ttsMark(v){document.querySelectorAll('.v.tts').forEach(x=>x.classList.remove('tts'));if(v==null)return;const el=document.querySelector(`#verses .v[data-v="${v}"]`);if(el){el.classList.add('tts');el.scrollIntoView({block:'center',behavior:'smooth'})}}
@@ -801,7 +801,7 @@ function ttsSpeak(){
   const my=tts.run;if(!tts.on)return;
   if(tts.i>=tts.list.length||(tts.endV&&tts.list[tts.i].v>tts.endV)){ttsEnd();return}
   const x=tts.list[tts.i],kr=main==='kr';
-  const u=new SpeechSynthesisUtterance(kr?ttsFix(x.t):x.t);u.lang=kr?'ko-KR':'en-US';u.rate=ttsRate;const vo=ttsVoice(kr?'ko':'en');if(vo)u.voice=vo;
+  const u=new SpeechSynthesisUtterance(kr?ttsFix(x.t):x.t);u.lang=kr?'ko-KR':'en-US';u.rate=ttsRate;u.volume=1;if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){const vo=ttsVoice(kr?'ko':'en');if(vo)u.voice=vo}
   u.onend=()=>{if(my!==tts.run)return;tts.i++;tts.tm=setTimeout(ttsSpeak,350)};
   u.onerror=e=>{if(my!==tts.run)return;if(e&&(e.error==='interrupted'||e.error==='canceled'))return;ttsStop()};
   ttsU=u;ttsMark(x.v);synth.speak(u);
