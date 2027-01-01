@@ -103,6 +103,8 @@ header.bh{padding:6px 8px}
 .v.ul .t>span:first-child,.v.ul .sub{text-decoration:underline;text-decoration-color:var(--ul);text-decoration-thickness:2px;text-underline-offset:.22em;text-decoration-skip-ink:none;-webkit-text-decoration-skip:none}
 .v.ul .sub{text-decoration-thickness:1.5px}
 .v.sel{outline:2px solid var(--tint);outline-offset:-2px}
+.v.tts{box-shadow:inset 3px 0 0 var(--tint)}
+#btnTts{font-size:14px;padding:8px 12px;color:var(--tint);white-space:nowrap}#btnTts.on{background:var(--tint);color:#fff}
 .mk{display:flex;gap:6px;justify-content:center;padding:6px 0 10px}
 .mk button{font-size:14px;padding:8px 14px}
 .mk{flex-wrap:wrap}.mk .b-hl{background:var(--hl);color:#111}.mk .b-pu{background:var(--pu);color:#111}.mk button.on{box-shadow:inset 0 0 0 2px var(--fg)}.mk .b-ul{color:var(--ul);text-decoration:underline;text-decoration-thickness:2px}
@@ -283,6 +285,7 @@ body.reading #reader{padding-bottom:64px}
   <header class="bh">
     <div class="row">
       <button class="title grow" id="crumb"><span id="crumbT">성경</span><span class="chev">▾</span></button>
+      <button id="btnTts" aria-label="본문 읽어 주기">▶ 듣기</button>
       <button class="icon" id="btnSet" aria-label="설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </div>
   </header>
@@ -348,6 +351,9 @@ body.reading #reader{padding-bottom:64px}
     <div class="fsrow"><button class="icon" id="fsMinus" aria-label="글자 작게">A−</button><input type="range" id="fsRange" min="0" max="6" step="1" class="grow"><button class="icon" id="fsPlus" aria-label="글자 크게">A+</button></div>
     <div class="fsprev" id="fsPrev">태초에 하나님이 천지를 창조하시니라</div>
     <div class="row" style="padding:4px 16px 20px;justify-content:space-between"><span class="small">소제목 표시</span><label class="sw"><input type="checkbox" id="optHead" checked><span></span></label></div>
+    <div class="sec">듣기 속도</div>
+    <div class="seg" id="rateSeg" style="margin:0 16px 8px"><button data-r="0.8">느리게</button><button data-r="0.95">보통</button><button data-r="1.15">빠르게</button></div>
+    <div class="small" style="padding:0 16px 12px">듣기는 이 휴대폰에 들어 있는 목소리로 읽어 줘요. 화면이 꺼지면 멈출 수 있어요.</div>
     <div class="sec">인터넷 없이 쓰기</div>
     <div style="padding:0 16px 20px"><button class="tint wide" id="dlAll">전체 내려받기 (성경·찬송가 약 45MB)</button><div class="small" id="dlMsg" style="padding-top:6px;text-align:center"></div></div>
     <div class="sec">기기 동기화 (선택)</div>
@@ -403,6 +409,7 @@ function showTab(t){
   $('#pgHymn').classList.toggle('on',t==='hymn');$('#pgBible').classList.toggle('on',t==='bible');$('#pgPlan').classList.toggle('on',t==='plan');
   $('#tabHymn').classList.toggle('on',t==='hymn');$('#tabBible').classList.toggle('on',t==='bible');$('#tabPlan').classList.toggle('on',t==='plan');
   $('#strip').classList.toggle('hidden',!(reading&&t==='bible'));document.body.classList.toggle('reading',!!(reading&&t==='bible'));
+  if(t!=='bible'&&tts.on)ttsStop();
   if(t==='plan')renderPlan();
   LS.set('tab',t);window.scrollTo(0,0);
 }
@@ -410,6 +417,7 @@ $('#tabHymn').onclick=()=>showTab('hymn');$('#tabBible').onclick=()=>showTab('bi
 // 교회 탭: 이때이교회 홈페이지로 간다(홈페이지에서 들어온 성도가 돌아갈 길, 2026-12-10).
 $('#tabHome').onclick=()=>{location.href='https://www.momentecclesia.com/'};
 let reading=null;
+const synth=window.speechSynthesis;let tts={on:false,b:0,c:0,i:0,run:0,adv:false,list:[],endV:null,tm:0},ttsU=null,ttsRate=LS.get('ttsRate',0.95);
 
 /* ---------- 한글 검색 유틸 (초성 검색 포함) ---------- */
 const CHO=['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
@@ -586,6 +594,7 @@ async function loadBook(i){
   await Promise.all(need);
 }
 async function openChapter(b,c,verse){
+  if(tts.on&&!tts.adv&&!(tts.b===b&&tts.c===c))ttsStop();
   cur={b,c};LS.set('pos',cur);const bk=books[b];
   $('#crumbT').textContent=`${bk.kr} ${c}장`;$('#verses').innerHTML='<div class="empty">불러오는 중…</div>';
   try{await loadBook(b)}catch(e){$('#verses').innerHTML='<div class="empty">데이터를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>';return}
@@ -747,7 +756,7 @@ function segChapters(s){const o=[];for(let c=s[1];c<=s[2];c++)o.push(c);return o
 function startReading(p,key,i,ci){
   const items=dayItems(p,p.kind==='date'?new Date(key+'T12:00'):+key),s=items[i],chs=segChapters(s);
   reading={id:p.id,key,i,ci};
-  openChapter(s[0],chs[ci],s.length===5&&ci===0?s[3]:undefined);showTab('bible');paintStrip();
+  const pr=openChapter(s[0],chs[ci],s.length===5&&ci===0?s[3]:undefined);showTab('bible');paintStrip();return pr;
 }
 function paintStrip(){
   if(!reading)return;const p=plans.find(x=>x.id===reading.id),items=dayItems(p,p.kind==='date'?new Date(reading.key+'T12:00'):+reading.key);
@@ -766,6 +775,59 @@ $('#stripGo').onclick=()=>{
   if(ms.length&&pView){pView.v=new Date(ms[0]+'T12:00');renderPlan()}
 };
 $('#stripX').onclick=()=>{reading=null;$('#strip').classList.add('hidden');document.body.classList.remove('reading')};
+
+/* ---------- 듣기: 휴대폰에 들어 있는 목소리로 읽어 주기 (2027-01-02) ----------
+   음원 파일은 없음. 화면의 본문을 기기가 읽음. 개역개정에는 쉼표·마침표가 없어서
+   읽을 때만 쉬는 자리를 넣어 줌(화면 본문은 그대로). 절마다 따로 읽고 사이에 잠깐 쉼. */
+function ttsFix(t){return t.replace(/(니라|더라|리라|도다|로다|소서|나이다|니이다)\s(?!하|이르|말하|일컫|부르)/g,'$1. ').replace(/(하고|하며|으며|이며|있고|었고|았고|시고|되고|시니|되니|하니|시되|하되|르되|하사|시매|하매|으매|지라|거늘|이요|으나)\s/g,'$1, ')}
+function ttsVoice(lang){let vs=[];try{vs=(synth.getVoices()||[]).filter(v=>(v.lang||'').replace('_','-').toLowerCase().startsWith(lang))}catch(e){}return vs.find(v=>/premium|enhanced|프리미엄|향상/i.test(v.name))||vs.find(v=>v.localService)||vs[0]||null}
+function ttsPaint(){const b=$('#btnTts');b.textContent=tts.on?'■ 멈춤':'▶ 듣기';b.classList.toggle('on',tts.on)}
+function ttsMark(v){document.querySelectorAll('.v.tts').forEach(x=>x.classList.remove('tts'));if(v==null)return;const el=document.querySelector(`#verses .v[data-v="${v}"]`);if(el){el.classList.add('tts');el.scrollIntoView({block:'center',behavior:'smooth'})}}
+function ttsStop(){tts.on=false;tts.adv=false;tts.run++;clearTimeout(tts.tm);try{synth.cancel()}catch(e){}ttsMark(null);ttsPaint()}
+function ttsList(){if(!cur)return [];const {b,c}=cur;const src=main==='kr'?((cacheKR[b]||{})[c]||[]):((cacheEN[b]||{})[c]||[]);return src.map(v=>({v:v.v,t:String(v.t||'').replace(/ ¶ /g,' ')})).filter(x=>x.t.trim())}
+function ttsSeg(){if(!reading)return null;const p=plans.find(x=>x.id===reading.id);if(!p)return null;const items=dayItems(p,p.kind==='date'?new Date(reading.key+'T12:00'):+reading.key),s=items[reading.i],chs=segChapters(s);return {p,s,chs}}
+/* 통독 본문이 장 중간에서 끝나면(예: 시 119:1-88) 거기까지만 읽음 */
+function ttsEndV(){const g=ttsSeg();if(!g||!cur)return null;const s=g.s;return s.length===5&&cur.b===s[0]&&cur.c===s[2]?s[4]:null}
+function ttsStart(){
+  if(!synth||typeof SpeechSynthesisUtterance==='undefined'){alert('이 기기에서는 읽어 주기를 쓸 수 없어요.');return}
+  const list=ttsList();if(!list.length)return;
+  let i=0;const sel=document.querySelector('#verses .v.sel');
+  if(sel){const k=list.findIndex(x=>x.v===+sel.dataset.v);if(k>0)i=k}
+  else{const hd=document.querySelector('#pgBible header'),top=hd?hd.getBoundingClientRect().bottom:0;const el=[...document.querySelectorAll('#verses .v')].find(e=>e.getBoundingClientRect().bottom>top+4);if(el){const k=list.findIndex(x=>x.v===+el.dataset.v);if(k>0)i=k}}
+  closeMk();try{synth.cancel()}catch(e){}
+  tts={on:true,b:cur.b,c:cur.c,i,run:tts.run+1,adv:false,list,endV:ttsEndV(),tm:0};ttsPaint();ttsSpeak();
+}
+function ttsSpeak(){
+  const my=tts.run;if(!tts.on)return;
+  if(tts.i>=tts.list.length||(tts.endV&&tts.list[tts.i].v>tts.endV)){ttsEnd();return}
+  const x=tts.list[tts.i],kr=main==='kr';
+  const u=new SpeechSynthesisUtterance(kr?ttsFix(x.t):x.t);u.lang=kr?'ko-KR':'en-US';u.rate=ttsRate;const vo=ttsVoice(kr?'ko':'en');if(vo)u.voice=vo;
+  u.onend=()=>{if(my!==tts.run)return;tts.i++;tts.tm=setTimeout(ttsSpeak,350)};
+  u.onerror=e=>{if(my!==tts.run)return;if(e&&(e.error==='interrupted'||e.error==='canceled'))return;ttsStop()};
+  ttsU=u;ttsMark(x.v);synth.speak(u);
+}
+/* 한 장을 다 읽으면: 통독 중이고 같은 본문에 다음 장이 남았으면 이어서 읽고, 아니면 멈춤.
+   읽음 표시(✓)는 자동으로 하지 않음. 성도가 직접 누르게 둠. */
+function ttsEnd(){
+  const g=ttsSeg();
+  if(g&&cur.b===g.s[0]&&cur.c===g.chs[reading.ci]&&reading.ci<g.chs.length-1){
+    const my=tts.run;tts.adv=true;ttsMark(null);
+    Promise.resolve(startReading(g.p,reading.key,reading.i,reading.ci+1)).then(()=>{
+      tts.adv=false;if(my!==tts.run||!tts.on)return;
+      tts.b=cur.b;tts.c=cur.c;tts.list=ttsList();tts.i=0;tts.endV=ttsEndV();
+      if(tts.list.length)ttsSpeak();else ttsStop();
+    },()=>ttsStop());
+    return;
+  }
+  ttsStop();
+}
+$('#btnTts').onclick=()=>{tts.on?ttsStop():ttsStart()};
+function paintRate(){document.querySelectorAll('#rateSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.r===ttsRate))}
+paintRate();
+$('#rateSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ttsRate=+b.dataset.r;LS.set('ttsRate',ttsRate);paintRate()});
+/* 화면을 껐다 켜면 기기가 읽기를 끊어 놓는 경우가 있어, 돌아오면 읽던 절부터 다시 */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tts.on&&!tts.adv&&synth&&!synth.speaking){clearTimeout(tts.tm);try{synth.cancel()}catch(e){}tts.run++;ttsSpeak()}});
+window.addEventListener('pagehide',()=>{try{synth&&synth.cancel()}catch(e){}});
 /* 현황: 주일 쉬는 계획(rest:'sun')에서만 주일을 건너뛰어도 연속이 이어짐. 맥체인은 주일에도 읽음 */
 function streakAt(set,d,rest){let n=0;d=new Date(d);for(let k=0;k<4000;k++){const t=ymd(d);if(set.has(t))n++;else if(!(rest&&d.getDay()===0))break;d.setDate(d.getDate()-1)}return n}
 function renderStats(){
