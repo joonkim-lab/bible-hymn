@@ -480,7 +480,7 @@ async function setHymnImg(n){
 }
 
 /* ---------- 반주 (2027-01-02) ----------
-   Storage locked/audio/001.m4a … 처음 누를 때 받아서 기기에 남김(다음부터는 인터넷 없이 나옴). 전체 내려받기에는 넣지 않음(용량 1.5GB).
+   Storage locked/audio2/001.m4a (소리를 키운 판. 처음 올린 audio/ 는 원래 크기라 안 씀) … 처음 누를 때 받아서 기기에 남김(다음부터는 인터넷 없이 나옴). 전체 내려받기에는 넣지 않음(용량 1.5GB).
    반주가 없는 장은 파일이 없으므로 '반주 준비 중'으로 안내. 나중에 파일만 올리면 코드 수정 없이 나옴. */
 const acc={el:new Audio(),st:'idle',n:null,url:null};
 const ACC_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
@@ -500,7 +500,7 @@ $('#hymnAcc').onclick=async()=>{
   try{acc.el.src=ACC_SILENT;acc.el.play().catch(()=>{})}catch(e){}
   acc.st='load';acc.n=n;accPaint();
   try{
-    const b=await getLocked('audio/'+pad3(n)+'.m4a',90000);
+    const b=await getLocked('audio2/'+pad3(n)+'.m4a',90000);
     if(curHymn!==n||acc.n!==n)return;
     if(acc.url)URL.revokeObjectURL(acc.url);
     acc.url=URL.createObjectURL(b.type?b:new Blob([b],{type:'audio/mp4'}));
