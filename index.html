@@ -60,6 +60,7 @@ nav.tabs button.on{color:var(--tint)}
 .hymn2 .half img{display:block;max-width:none;height:auto}
 #hymnView.two .zoomwrap{display:none}
 .fitbtn{font-size:13px;padding:4px 10px;margin-left:8px;white-space:nowrap}
+#hymnAcc{color:var(--tint)}#hymnAcc.on{background:var(--tint);color:#fff}#hymnAcc:disabled{color:var(--muted);opacity:.7}
 /* bible */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;padding:12px}
 .grid button{padding:12px 4px;font-size:15px}
@@ -272,7 +273,7 @@ body.reading #reader{padding-bottom:64px}
   </header>
   <div id="hymnList"></div>
   <div id="hymnView" class="hidden">
-    <div class="cap"><span id="hymnCapL"></span><span><span id="hymnCapR"></span><button class="fitbtn" id="hymnFit">한 화면</button></span></div>
+    <div class="cap"><span id="hymnCapL"></span><span><span id="hymnCapR"></span><button class="fitbtn" id="hymnAcc" aria-label="반주 듣기">▶ 반주</button><button class="fitbtn" id="hymnFit">한 화면</button></span></div>
     <div class="zoomwrap"><img id="hymnImg" alt=""></div>
     <div class="hymn2 hidden" id="hymn2"><div class="half"><img alt=""></div><div class="half"><img alt=""></div></div>
 
@@ -391,13 +392,13 @@ async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u);ret
    한 번 받은 파일은 기기 캐시에 남겨 인터넷 없이도 보임. */
 const LOCK='locked-v2';try{caches.delete('locked-v1')}catch(e){}
 const withTimeout=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout: '+what)),ms))]);
-async function getLocked(path){
+async function getLocked(path,ms){
   let c=null;try{c=await withTimeout(caches.open(LOCK),3000,'cache')}catch(e){}
   const key='https://locked.local/'+path;
   if(c){try{const hit=await c.match(key);if(hit)return hit.blob()}catch(e){}}
   for(let i=0;i<50&&!(fb&&fb.storage);i++)await new Promise(r=>setTimeout(r,100));
   if(!fb||!fb.storage)throw new Error('offline');
-  const blob=await withTimeout(fb.getBlob(fb.sref(fb.storage,'locked/'+path)),25000,'storage '+path);
+  const blob=await withTimeout(fb.getBlob(fb.sref(fb.storage,'locked/'+path)),ms||25000,'storage '+path);
   if(c){try{await c.put(key,new Response(blob,{headers:{'Content-Type':blob.type||'application/octet-stream'}}))}catch(e){}}
   return blob;
 }
@@ -410,6 +411,7 @@ function showTab(t){
   $('#tabHymn').classList.toggle('on',t==='hymn');$('#tabBible').classList.toggle('on',t==='bible');$('#tabPlan').classList.toggle('on',t==='plan');
   $('#strip').classList.toggle('hidden',!(reading&&t==='bible'));document.body.classList.toggle('reading',!!(reading&&t==='bible'));
   if(t!=='bible'&&tts.on)ttsStop();
+  if(t!=='hymn'){try{if(acc.st==='play')accPause()}catch(e){}}
   if(t==='plan')renderPlan();
   LS.set('tab',t);window.scrollTo(0,0);
 }
@@ -460,7 +462,7 @@ function renderHymnList(arr){
 }
 $('#hymnList').addEventListener('click',e=>{const li=e.target.closest('li');if(li)openHymn(+li.dataset.n)});
 function openHymn(n){
-  const h=hymns.find(x=>x.n===n);if(!h)return;curHymn=n;
+  const h=hymns.find(x=>x.n===n);if(!h)return;if(curHymn!==n)accReset();curHymn=n;
   setHymnImg(n);$('#hymnImg').alt=h.t;
   $('#hymnCapL').textContent=`${n}장 · ${h.t}`;$('#hymnCapR').textContent=(h.cat||'')+(h.tong?' · 통 '+h.tong:'');
   $('#hymnList').classList.add('hidden');$('#hymnView').classList.remove('hidden');$('#hymnBack').classList.remove('hidden');
@@ -476,6 +478,40 @@ async function setHymnImg(n){
     const u=URL.createObjectURL(b);if(hymnObjURL)URL.revokeObjectURL(hymnObjURL);hymnObjURL=u;img.src=u}
   catch(e){img.removeAttribute('src');$('#hymnCapR').textContent='악보를 불러오지 못했어요 · 인터넷을 확인해 주세요'}
 }
+
+/* ---------- 반주 (2027-01-02) ----------
+   Storage locked/audio/001.m4a … 처음 누를 때 받아서 기기에 남김(다음부터는 인터넷 없이 나옴). 전체 내려받기에는 넣지 않음(용량 1.5GB).
+   반주가 없는 장은 파일이 없으므로 '반주 준비 중'으로 안내. 나중에 파일만 올리면 코드 수정 없이 나옴. */
+const acc={el:new Audio(),st:'idle',n:null,url:null};
+const ACC_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+function accPaint(){const b=$('#hymnAcc');if(!b)return;
+  b.textContent={idle:'▶ 반주',load:'받는 중…',play:'■ 멈춤',pause:'▶ 이어서',none:'반주 준비 중',err:'다시 시도'}[acc.st];
+  b.classList.toggle('on',acc.st==='play');b.disabled=acc.st==='none'||acc.st==='load'}
+function accReset(){try{acc.el.pause()}catch(e){}if(acc.url){URL.revokeObjectURL(acc.url);acc.url=null}acc.st='idle';acc.n=null;accPaint()}
+function accPause(){try{acc.el.pause()}catch(e){}acc.st='pause';accPaint()}
+acc.el.addEventListener('ended',()=>{acc.st='idle';accPaint()});
+acc.el.preload='auto';
+$('#hymnAcc').onclick=async()=>{
+  const n=curHymn;if(!n)return;
+  if(acc.st==='play')return accPause();
+  if(acc.st==='pause'&&acc.n===n){try{await acc.el.play();acc.st='play'}catch(e){acc.st='err'}return accPaint()}
+  if(acc.st==='idle'&&acc.n===n&&acc.url){acc.el.currentTime=0;try{await acc.el.play();acc.st='play'}catch(e){acc.st='err'}return accPaint()}
+  // 아이폰은 누른 그 순간에만 소리를 허락하므로, 받기 전에 빈 소리를 먼저 틀어 길을 열어 둠
+  try{acc.el.src=ACC_SILENT;acc.el.play().catch(()=>{})}catch(e){}
+  acc.st='load';acc.n=n;accPaint();
+  try{
+    const b=await getLocked('audio/'+pad3(n)+'.m4a',90000);
+    if(curHymn!==n||acc.n!==n)return;
+    if(acc.url)URL.revokeObjectURL(acc.url);
+    acc.url=URL.createObjectURL(b.type?b:new Blob([b],{type:'audio/mp4'}));
+    acc.el.src=acc.url;await acc.el.play();acc.st='play';
+  }catch(e){
+    if(curHymn!==n)return;
+    acc.st=(e&&e.code==='storage/object-not-found')?'none':'err';acc.n=null;
+    if(acc.st==='err')$('#hymnCapR').textContent='반주를 불러오지 못했어요 · 인터넷을 확인해 주세요';
+  }
+  accPaint();
+};
 /* 악보 보기 방식: 태블릿은 '한 화면'(높이 맞춤), 폰은 '폭 맞춤'이 기본. 버튼으로 바꾸면 그 기기에 기억 */
 let hymnFit=LS.get('hymnFit',null);
 const isTablet=()=>Math.min(window.innerWidth,window.innerHeight)>=700;
@@ -513,7 +549,7 @@ $('#hymnImg').addEventListener('load',()=>applyFit());
 $('#hymnFit').onclick=()=>{hymnFit=!$('#hymnView').classList.contains('fit');LS.set('hymnFit',hymnFit);applyFit();window.scrollTo(0,0)};
 window.addEventListener('resize',()=>{applyFit()});
 window.addEventListener('orientationchange',()=>setTimeout(applyFit,300));
-function closeHymn(){curHymn=null;$('#hymnView').classList.add('hidden');$('#hymnList').classList.remove('hidden');$('#hymnBack').classList.add('hidden');LS.set('hymn',null);$('#hymnQ').focus()}
+function closeHymn(){accReset();curHymn=null;$('#hymnView').classList.add('hidden');$('#hymnList').classList.remove('hidden');$('#hymnBack').classList.add('hidden');LS.set('hymn',null);$('#hymnQ').focus()}
 $('#hymnBack').onclick=closeHymn;
 $('#hymnPrev').onclick=()=>curHymn>1&&openHymn(curHymn-1);
 $('#hymnNext').onclick=()=>curHymn<645&&openHymn(curHymn+1);
